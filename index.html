@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PROTOCOLO DE TREINO - Lucas Domingues</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <script src="treinos.js"></script>
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #030303; -webkit-tap-highlight-color: transparent; }
+        [x-cloak] { display: none !important; }
+        
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        /* Efeito de transição suave ao trocar de dia */
+        .card-transition { transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1); }
+
+        @media print {
+            body { background: white !important; color: black !important; padding: 0 !important; }
+            .no-print { display: none !important; }
+            .print-card { background: white !important; border: 1px solid #e5e7eb !important; color: black !important; box-shadow: none !important; border-radius: 16px !important; margin-bottom: 16px !important; }
+            .print-text { color: #1f2937 !important; }
+            .print-bg-dark { background: #f3f4f6 !important; border-color: #e5e7eb !important; }
+            .print-all-days { display: block !important; }
+        }
+    </style>
+</head>
+<body class="text-neutral-50 min-h-screen pb-40 select-none"
+      x-data="{
+        semanaAtiva: 0, 
+        planilha: [],
+        abaZonasAberta: false,
+        diaAtivoIndex: 0, 
+        respostas: {},
+        modoImpressao: false,
+
+        init() {
+            this.planilha = window.PLANILHA_TREINOS || [];
+            
+            const historicoSalvo = localStorage.getItem('feedback_treinos_lucas');
+            if (historicoSalvo) {
+                this.respostas = JSON.parse(historicoSalvo);
+            }
+            
+            if (this.planilha.length > 0) {
+                this.planilha.forEach(sem => {
+                    sem.dias.forEach(dia => {
+                        if (!this.respostas[dia.id]) {
+                            this.respostas[dia.id] = { status: '', pace: '', tempo: '', feedback: '' };
+                        }
+                    });
+                });
+            }
+        },
+
+        salvarNoCelular() {
+            localStorage.setItem('feedback_treinos_lucas', JSON.stringify(this.respostas));
+            // Sistema de toast discreto e elegante
+            const toast = document.getElementById('toast-sucesso');
+            if (toast) {
+                toast.classList.remove('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.classList.add('opacity-0', 'translate-y-2'), 2000);
+            }
+        },
+
+        exportarPDF() {
+            this.modoImpressao = true;
+            this.abaZonasAberta = true;
+            setTimeout(() => {
+                window.print();
+                this.modoImpressao = false;
+                this.abaZonasAberta = false;
+            }, 150);
+        }
+      }"
+      x-effect="if (planilha[semanaAtiva]) diaAtivoIndex = 0">
+
+    <div id="toast-sucesso" class="fixed top-6 left-1/2 -translate-x-1/2 bg-neutral-900 border border-neutral-800 text-neutral-200 text-xs font-semibold px-4 py-2.5 rounded-xl shadow-2xl transition-all duration-300 opacity-0 translate-y-2 z-50 pointer-events-none no-print">
+        ✓ Progresso salvo localmente
+    </div>
+
+    <header class="w-full max-w-md mx-auto pt-6 px-4" x-show="planilha.length > 0" x-cloak>
+        <div class="bg-neutral-900/60 border border-neutral-800/40 rounded-3xl p-6 shadow-2xl relative overflow-hidden print-card backdrop-blur-md">
+            <div class="absolute -right-10 -top-10 w-32 h-32 bg-amber-500/5 rounded-full blur-3xl pointer-events-none no-print"></div>
+            
+            <div class="flex justify-between items-start mb-4">
+                <div>
+                    <span class="text-[10px] font-black uppercase tracking-widest text-amber-500">
+                        📋 PROTOCOLO DE TREINO
+                    </span>
+                    <h1 class="text-2xl font-black tracking-tight text-white mt-0.5 print-text" x-text="planilha[semanaAtiva].atleta"></h1>
+                </div>
+                
+                <div class="relative no-print">
+                    <select x-model="semanaAtiva" class="appearance-none bg-neutral-800/60 hover:bg-neutral-700/80 border border-neutral-700/50 text-white text-xs font-bold py-2 px-3 pr-8 rounded-xl focus:outline-none cursor-pointer transition-all">
+                        <template x-for="(sem, index) in planilha" :key="index">
+                            <option :value="index" x-text="'Semana ' + sem.semana" :selected="index === 0"></option>
+                        </template>
+                    </select>
+                    <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2.5 text-neutral-400 text-[10px]">▼</div>
+                </div>
+                
+                <div class="hidden print:block text-right">
+                    <span class="text-xs font-bold font-mono text-neutral-800" x-text="'SEMANA ' + planilha[semanaAtiva].semana"></span>
+                </div>
+            </div>
+
+            <div class="flex justify-between items-center mt-2 pt-4 border-t border-neutral-900 print-bg-dark text-xs">
+                <div class="flex flex-col">
+                    <span class="text-[9px] text-neutral-500 uppercase font-bold tracking-wider">Objetivo</span>
+                    <span class="font-bold text-neutral-200 print-text" x-text="planilha[semanaAtiva].objetivo"></span>
+                </div>
+                <div class="flex flex-col text-right">
+                    <span class="text-[9px] text-neutral-500 uppercase font-bold tracking-wider">Período</span>
+                    <span class="font-bold text-neutral-200 print-text" x-text="planilha[semanaAtiva].periodo"></span>
+                </div>
+            </div>
+            
+            <div class="mt-4 pt-1">
+                <button @click="abaZonasAberta = !abaZonasAberta" class="w-full flex justify-between items-center bg-neutral-950/40 hover:bg-neutral-950/80 border border-neutral-800/50 p-3 rounded-xl text-xs font-medium text-neutral-400 cursor-pointer transition-all no-print">
+                    <span class="flex items-center gap-2">⏱️ Consultar Zonas de Ritmo</span>
+                    <span class="text-[9px]" x-text="abaZonasAberta ? 'Ocultar ▲' : 'Expandir ▼'"></span>
+                </button>
+                
+                <div x-show="abaZonasAberta || modoImpressao" class="mt-2 space-y-1 bg-neutral-950 p-4 rounded-xl font-mono text-xs shadow-inner print-card print-force-open">
+                    <template x-for="(ritmo, zona) in planilha[semanaAtiva].zonas">
+                        <div class="flex justify-between border-b border-neutral-900 pb-1 last:border-none last:pb-0">
+                            <span class="font-bold text-amber-500/90 print-text" x-text="zona"></span>
+                            <span class="text-neutral-300 font-medium print-text" x-text="ritmo"></span>
+                        </div>
+                    </template>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <nav class="w-full max-w-md mx-auto px-4 mt-6 no-print" x-show="planilha.length > 0" x-cloak>
+        <div class="bg-neutral-900/30 border border-neutral-900 p-1.5 rounded-2xl flex justify-between items-center gap-1">
+            <template x-for="(dia, index) in planilha[semanaAtiva].dias" :key="dia.id">
+                <button @click="diaAtivoIndex = index"
+                        :class="diaAtivoIndex === index ? 'bg-amber-500 text-neutral-950 font-black shadow-lg shadow-amber-500/10 scale-[1.02]' : 'text-neutral-400 hover:text-neutral-200'"
+                        class="flex-1 py-3 rounded-xl text-center text-xs font-bold transition-all duration-200 cursor-pointer flex flex-col items-center justify-center gap-1">
+                    <span x-text="dia.nome.substring(0,3)"></span>
+                    <div class="w-1.5 h-1.5 rounded-full transition-colors" 
+                         :class="respostas[dia.id]?.status === 'Feito' ? (diaAtivoIndex === index ? 'bg-neutral-950' : 'bg-emerald-500') : 
+                                 respostas[dia.id]?.status === 'Adaptei' ? (diaAtivoIndex === index ? 'bg-neutral-950' : 'bg-amber-400') : 
+                                 respostas[dia.id]?.status === 'Off' ? (diaAtivoIndex === index ? 'bg-neutral-950' : 'bg-rose-500') : 'bg-neutral-800'"></div>
+                </button>
+            </template>
+        </div>
+    </nav>
+
+    <main class="w-full max-w-md mx-auto px-4 mt-3" x-show="planilha.length > 0 && planilha[semanaAtiva]" x-cloak>
+        
+        <div class="no-print bg-neutral-900 border border-neutral-800/60 rounded-3xl shadow-2xl overflow-hidden card-transition"
+             :class="respostas[planilha[semanaAtiva].dias[diaAtivoIndex].id]?.status === 'Feito' ? 'border-emerald-950/60' : 
+                     respostas[planilha[semanaAtiva].dias[diaAtivoIndex].id]?.status === 'Adaptei' ? 'border-amber-950/60' : 
+                     respostas[planilha[semanaAtiva].dias[diaAtivoIndex].id]?.status === 'Off' ? 'border-rose-950/60' : 'border-neutral-800/60'">
+            
+            <div class="bg-neutral-800/20 px-5 py-4 border-b border-neutral-800/40 flex justify-between items-center">
+                <h2 class="font-black tracking-tight text-white text-base" x-text="planilha[semanaAtiva].dias[diaAtivoIndex].nome"></h2>
+                <span class="text-[9px] font-black tracking-widest text-neutral-400 bg-neutral-950 border border-neutral-800 px-3 py-1 rounded-full uppercase">STREET RUNNING</span>
+            </div>
+
+            <div class="p-5 space-y-5">
+                <div class="bg-neutral-950 p-4 rounded-2xl border border-neutral-800/40 space-y-3">
+                    <div class="pb-2 border-b border-neutral-900" x-show="planilha[semanaAtiva].dias[diaAtivoIndex].aquecimento !== '-'">
+                        <span class="text-[9px] text-amber-500/70 uppercase font-black tracking-widest block">Aquecimento</span>
+                        <p class="text-xs text-neutral-300 mt-0.5 font-medium" x-text="planilha[semanaAtiva].dias[diaAtivoIndex].aquecimento"></p>
+                    </div>
+                    <div>
+                        <span class="text-[9px] text-amber-500 uppercase font-black tracking-widest block">Comando Principal</span>
+                        <p class="text-sm text-neutral-50 font-bold mt-1 leading-relaxed tracking-wide" x-text="planilha[semanaAtiva].dias[diaAtivoIndex].principal"></p>
+                    </div>
+                    <div class="pt-2 border-t border-neutral-900" x-show="planilha[semanaAtiva].dias[diaAtivoIndex].desaquecimento !== '-'">
+                        <span class="text-[9px] text-neutral-500 uppercase font-black tracking-widest block">Desaquecimento</span>
+                        <p class="text-xs text-neutral-400 mt-0.5 font-medium" x-text="planilha[semanaAtiva].dias[diaAtivoIndex].desaquecimento"></p>
+                    </div>
+                </div>
+
+                <div class="space-y-4" x-show="respostas[planilha[semanaAtiva].dias[diaAtivoIndex].id]">
+                    <div>
+                        <span class="text-[9px] uppercase tracking-widest font-black text-neutral-500 block mb-2">Qual foi o status da sessão?</span>
+                        <div class="grid grid-cols-3 gap-2">
+                            <button @click="respostas[planilha[semanaAtiva].dias[diaAtivoIndex].id].status = 'Feito'; salvarNoCelular()"
+                                    :class="respostas[planilha[semanaAtiva].dias[diaAtivoIndex].id].status === 'Feito' ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/40 font-black' : 'bg-neutral-950 text-neutral-400 border-neutral-900'"
+                                    class="py-3 px-1 rounded-xl text-xs border cursor-pointer transition-all text-center active:scale-95">
+                                ✓ Feito
+                            </button>
+                            <button @click="respostas[planilha[semanaAtiva].dias[diaAtivoIndex].id].status = 'Adaptei'; salvarNoCelular()"
+                                    :class="respostas[planilha[semanaAtiva].dias[diaAtivoIndex].id].status === 'Adaptei' ? 'bg-amber-500/10 text-amber-400 border-amber-500/40 font-black' : 'bg-neutral-950 text-neutral-400 border-neutral-900'"
+                                    class="py-3 px-1 rounded-xl text-xs border cursor-pointer transition-all text-center active:scale-95">
+                                ⚠️ Adaptei
+                            </button>
+                            <button @click="respostas[planilha[semanaAtiva].dias[diaAtivoIndex].id].status = 'Off'; salvarNoCelular()"
+                                    :class="respostas[planilha[semanaAtiva].dias[diaAtivoIndex].id].status === 'Off' ? 'bg-rose-500/10 text-rose-400 border-rose-500/40 font-black' : 'bg-neutral-950 text-neutral-400 border-neutral-900'"
+                                    class="py-3 px-1 rounded-xl text-xs border cursor-pointer transition-all text-center active:scale-95">
+                                💤 Off
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="text-[9px] text-neutral-500 font-black uppercase tracking-widest block mb-1">Pace Médio</label>
+                            <input type="text" placeholder="5'15''/km" x-model="respostas[planilha[semanaAtiva].dias[diaAtivoIndex].id].pace"
+                                   class="w-full bg-neutral-950 border border-neutral-800 text-sm text-center text-white py-3 px-3 rounded-xl focus:outline-none focus:border-amber-500 font-mono transition-all">
+                        </div>
+                        <div>
+                            <label class="text-[9px] text-neutral-500 font-black uppercase tracking-widest block mb-1">Tempo Total</label>
+                            <input type="text" placeholder="24 min" x-model="respostas[planilha[semanaAtiva].dias[diaAtivoIndex].id].tempo"
+                                   class="w-full bg-neutral-950 border border-neutral-800 text-sm text-center text-white py-3 px-3 rounded-xl focus:outline-none focus:border-amber-500 font-mono transition-all">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="text-[9px] text-neutral-500 font-black uppercase tracking-widest block mb-1">Anotações e Percepção de Esforço</label>
+                        <textarea rows="2" placeholder="Como se sentiu durante a corrida?" x-model="respostas[planilha[semanaAtiva].dias[diaAtivoIndex].id].feedback"
+                                  class="w-full bg-neutral-950 border border-neutral-800 text-xs text-white p-3 rounded-xl focus:outline-none focus:border-amber-500 leading-relaxed resize-none transition-all"></textarea>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="hidden print:block space-y-4">
+            <template x-for="dia in planilha[semanaAtiva].dias" :key="dia.id">
+                <div class="bg-white border border-gray-200 rounded-2xl p-5 text-black space-y-3 shadow-none page-break-inside-avoid">
+                    <div class="flex justify-between items-center border-b border-gray-100 pb-2">
+                        <h2 class="text-base font-bold text-gray-900" x-text="dia.nome"></h2>
+                        <span class="text-[10px] font-bold text-gray-400 uppercase font-mono" x-text="respostas[dia.id]?.status || 'Sem status'"></span>
+                    </div>
+                    <div class="bg-gray-50 p-3 rounded-xl text-xs space-y-1">
+                        <p x-show="dia.aquecimento !== '-'"><strong class="text-gray-500">Aquecimento:</strong> <span x-text="dia.aquecimento"></span></p>
+                        <p class="text-sm font-semibold text-gray-900"><strong class="text-amber-600">Treino:</strong> <span x-text="dia.principal"></span></p>
+                        <p x-show="dia.desaquecimento !== '-'"><strong class="text-gray-500">Desaquecimento:</strong> <span x-text="dia.desaquecimento"></span></p>
+                    </div>
+                    <div class="pt-1 font-mono text-xs text-gray-700 bg-gray-50/50 p-3 rounded-xl border border-gray-100">
+                        <strong>MÉTRICAS COLETADAS:</strong> <br>
+                        • Pace Praticado: <span class="font-bold" x-text="respostas[dia.id]?.pace || '-'"></span> | 
+                        • Tempo Praticado: <span class="font-bold" x-text="respostas[dia.id]?.tempo || '-'"></span> <br>
+                        • Relato do Atleta: <span class="italic text-gray-600" x-text="respostas[dia.id]?.feedback || 'Sem observações complementares.'"></span>
+                    </div>
+                </div>
+            </template>
+        </div>
+    </main>
+
+    <footer class="fixed bottom-0 left-0 right-0 bg-gradient-to-t from-black via-neutral-950/90 to-transparent pt-6 p-4 shadow-2xl z-50 no-print" x-cloak>
+        <div class="max-w-md mx-auto grid grid-cols-3 gap-2">
+            <button @click="salvarNoCelular()" 
+                    class="col-span-2 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-neutral-950 py-3.5 rounded-2xl font-black text-xs uppercase tracking-widest shadow-lg active:scale-[0.98] cursor-pointer transition-all">
+                Salvar Planilha
+            </button>
+            <button @click="exportarPDF()" 
+                    class="bg-neutral-900/80 hover:bg-neutral-800 border border-neutral-800 text-neutral-300 py-3.5 rounded-2xl font-bold text-xs active:scale-[0.98] cursor-pointer transition-all flex items-center justify-center gap-1.5">
+                📄 Relatório
+            </button>
+        </div>
+    </footer>
+
+</body>
+</html>
